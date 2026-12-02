@@ -3,6 +3,15 @@ project_name                = "infra-demo-aug-10"
 environment                 = "demo"
 allowed_http_cidr_blocks    = ["0.0.0.0/0"]
 instance_type               = "t3.micro"
+web_min_capacity            = 2
+web_desired_capacity        = 2
+web_max_capacity            = 4
+web_target_cpu_utilization  = 55
+app_min_capacity            = 2
+app_desired_capacity        = 2
+app_max_capacity            = 4
+app_target_cpu_utilization  = 60
 database_instance_class     = "db.t4g.micro"
 enable_deletion_protection  = true
 # app_artifact_bucket_name  = "my-globally-unique-three-tier-artifacts"
+

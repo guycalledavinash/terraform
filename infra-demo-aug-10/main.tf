@@ -41,7 +41,7 @@ resource "aws_vpc" "main" {
   cidr_block           = var.vpc_cidr
   enable_dns_hostnames = true
   enable_dns_support   = true
-  tags = { Name = "${local.name_prefix}-vpc" }
+  tags                 = { Name = "${local.name_prefix}-vpc" }
 }
 
 resource "aws_internet_gateway" "main" {
@@ -55,7 +55,7 @@ resource "aws_subnet" "public" {
   cidr_block              = each.value
   availability_zone       = each.key
   map_public_ip_on_launch = true
-  tags = { Name = "${local.name_prefix}-public-${each.key}", Tier = "public" }
+  tags                    = { Name = "${local.name_prefix}-public-${each.key}", Tier = "public" }
 }
 
 resource "aws_subnet" "web" {
@@ -63,7 +63,7 @@ resource "aws_subnet" "web" {
   vpc_id            = aws_vpc.main.id
   cidr_block        = each.value
   availability_zone = each.key
-  tags = { Name = "${local.name_prefix}-web-${each.key}", Tier = "web" }
+  tags              = { Name = "${local.name_prefix}-web-${each.key}", Tier = "web" }
 }
 
 resource "aws_subnet" "app" {
@@ -71,7 +71,7 @@ resource "aws_subnet" "app" {
   vpc_id            = aws_vpc.main.id
   cidr_block        = each.value
   availability_zone = each.key
-  tags = { Name = "${local.name_prefix}-app-${each.key}", Tier = "application" }
+  tags              = { Name = "${local.name_prefix}-app-${each.key}", Tier = "application" }
 }
 
 resource "aws_subnet" "database" {
@@ -79,7 +79,7 @@ resource "aws_subnet" "database" {
   vpc_id            = aws_vpc.main.id
   cidr_block        = each.value
   availability_zone = each.key
-  tags = { Name = "${local.name_prefix}-db-${each.key}", Tier = "database" }
+  tags              = { Name = "${local.name_prefix}-db-${each.key}", Tier = "database" }
 }
 
 resource "aws_eip" "nat" {
@@ -141,42 +141,89 @@ resource "aws_security_group" "public_alb" {
   name        = "${local.name_prefix}-public-alb-sg"
   description = "HTTP ingress for the public web load balancer"
   vpc_id      = aws_vpc.main.id
-  ingress { from_port = 80 to_port = 80 protocol = "tcp" cidr_blocks = var.allowed_http_cidr_blocks }
-  egress { from_port = 0 to_port = 0 protocol = "-1" cidr_blocks = ["0.0.0.0/0"] }
+  ingress {
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = var.allowed_http_cidr_blocks
+  }
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
 }
 
 resource "aws_security_group" "web" {
   name        = "${local.name_prefix}-web-sg"
   description = "Only public ALB can reach web tier"
   vpc_id      = aws_vpc.main.id
-  ingress { from_port = 80 to_port = 80 protocol = "tcp" security_groups = [aws_security_group.public_alb.id] }
-  egress { from_port = 0 to_port = 0 protocol = "-1" cidr_blocks = ["0.0.0.0/0"] }
+  ingress {
+    from_port       = 80
+    to_port         = 80
+    protocol        = "tcp"
+    security_groups = [aws_security_group.public_alb.id]
+  }
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
 }
 
 resource "aws_security_group" "internal_alb" {
   name        = "${local.name_prefix}-internal-alb-sg"
   description = "Web tier to private app load balancer"
   vpc_id      = aws_vpc.main.id
-  ingress { from_port = 80 to_port = 80 protocol = "tcp" security_groups = [aws_security_group.web.id] }
-  egress { from_port = 0 to_port = 0 protocol = "-1" cidr_blocks = ["0.0.0.0/0"] }
+  ingress {
+    from_port       = 80
+    to_port         = 80
+    protocol        = "tcp"
+    security_groups = [aws_security_group.web.id]
+  }
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
 }
 
 resource "aws_security_group" "app" {
   name        = "${local.name_prefix}-app-sg"
   description = "Only internal ALB can reach app tier"
   vpc_id      = aws_vpc.main.id
-  ingress { from_port = 4000 to_port = 4000 protocol = "tcp" security_groups = [aws_security_group.internal_alb.id] }
-  egress { from_port = 0 to_port = 0 protocol = "-1" cidr_blocks = ["0.0.0.0/0"] }
+  ingress {
+    from_port       = 4000
+    to_port         = 4000
+    protocol        = "tcp"
+    security_groups = [aws_security_group.internal_alb.id]
+  }
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
 }
 
 resource "aws_security_group" "database" {
   name        = "${local.name_prefix}-db-sg"
   description = "Only app tier can reach MySQL"
   vpc_id      = aws_vpc.main.id
-  ingress { from_port = 3306 to_port = 3306 protocol = "tcp" security_groups = [aws_security_group.app.id] }
+  ingress {
+    from_port       = 3306
+    to_port         = 3306
+    protocol        = "tcp"
+    security_groups = [aws_security_group.app.id]
+  }
 }
 
-resource "aws_s3_bucket" "artifacts" { bucket = coalesce(var.app_artifact_bucket_name, "${local.name_prefix}-artifacts-${random_id.bucket.hex}") }
+resource "aws_s3_bucket" "artifacts" {
+  bucket = coalesce(var.app_artifact_bucket_name, "${local.name_prefix}-artifacts-${random_id.bucket.hex}")
+}
 resource "aws_s3_bucket_public_access_block" "artifacts" {
   bucket                  = aws_s3_bucket.artifacts.id
   block_public_acls       = true
@@ -186,11 +233,17 @@ resource "aws_s3_bucket_public_access_block" "artifacts" {
 }
 resource "aws_s3_bucket_server_side_encryption_configuration" "artifacts" {
   bucket = aws_s3_bucket.artifacts.id
-  rule { apply_server_side_encryption_by_default { sse_algorithm = "AES256" } }
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
 }
 resource "aws_s3_bucket_versioning" "artifacts" {
   bucket = aws_s3_bucket.artifacts.id
-  versioning_configuration { status = "Enabled" }
+  versioning_configuration {
+    status = "Enabled"
+  }
 }
 
 resource "aws_db_subnet_group" "main" {
@@ -216,3 +269,4 @@ resource "aws_db_instance" "main" {
   final_snapshot_identifier  = "${local.name_prefix}-final"
   auto_minor_version_upgrade = true
 }
+
